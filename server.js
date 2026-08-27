@@ -14,7 +14,7 @@ app.use(express.json());
 const upload = multer({ dest: 'uploads/' });
 
 // POST endpoint to handle file upload and text extraction
-app.post('/resume-upload', upload.single('file'), async (req, res) => {
+app.post('/chat', upload.single('file'), async (req, res) => {
     try {
         const { userId } = req.body;
         const file = req.file;
@@ -56,15 +56,47 @@ app.post('/resume-upload', upload.single('file'), async (req, res) => {
 });
 
 // POST endpoint for chat completion
-app.post('/chat', async (req, res) => {
+app.post('/resume-evaluation', async (req, res) => {
     try {
-        const { query } = req.body;
-        if (!query) {
-            return res.status(400).json({ error: 'query is required in the request body' });
+        const { query, userid } = req.body;
+
+        if (!userid) {
+            return res.status(400).json({ error: 'userid is required in the request body' });
         }
 
-        const data = await sendChatQuery(query);
-        res.json(data);
+        // Fetch the user's most recent document from the database
+        const userDoc = await Document.findOne(
+            { userid: parseInt(userid, 10) },
+            {},
+            { sort: { createdAt: -1 } }
+        );
+
+        if (!userDoc) {
+            return res.status(404).json({ error: `No document found for userid: ${userid}` });
+        }
+
+        const resumeText = userDoc.text;
+
+        // If a query is provided, use resume as context + query as the question
+        // Otherwise, send the resume directly for full evaluation
+        const data = await sendChatQuery(query || resumeText, query ? resumeText : null);
+        const rawContent = data?.choices?.[0]?.message?.content || '';
+
+        // Strip markdown code fences (```json ... ``` or ``` ... ```) if present
+        const cleaned = rawContent
+            .replace(/^```(?:json)?\s*/i, '')
+            .replace(/```\s*$/, '')
+            .trim();
+
+        let evaluation;
+        try {
+            evaluation = JSON.parse(cleaned);
+        } catch (parseError) {
+            console.error('Failed to parse model response as JSON:', cleaned);
+            return res.status(500).json({ error: 'Model returned an invalid response format. Please try again.' });
+        }
+
+        res.json(evaluation);
     } catch (error) {
         console.error('Error handling /chat:', error);
         res.status(500).json({ error: 'Internal server error' });
