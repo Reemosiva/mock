@@ -2,8 +2,6 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 
 async function connectToDatabase() {
-    // Usually, MongoDB connection strings are stored in MONGODB_URI.
-    // Make sure your .env file has a MONGODB_API_KEY or MONGODB_URI.
     const uri = process.env.MONGODB_API_KEY || process.env.MONGODB_URI;
 
     if (!uri) {
@@ -23,14 +21,4 @@ async function connectToDatabase() {
     }
 }
 
-const documentSchema = new mongoose.Schema({
-    userid: { type: mongoose.Schema.Types.Int32, required: true },
-    filename: { type: String, required: true },
-    filetype: { type: String, required: true },
-    text: { type: String, required: true },
-    createdAt: { type: Date, default: Date.now }
-});
-
-const Document = mongoose.model('Document', documentSchema, 'resume');
-
-module.exports = { connectToDatabase, Document };
+module.exports = connectToDatabase;
