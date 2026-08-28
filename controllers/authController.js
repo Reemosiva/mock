@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const User = require('../models/User');
+const { sendOtpEmail } = require('../utils/emailService');
 
 exports.signup = async (req, res) => {
     try {
@@ -81,11 +82,13 @@ exports.forgotPassword = async (req, res) => {
         const otp = Math.floor(100000 + Math.random() * 900000).toString();
         
         user.otp = otp;
-        console.log("OTP for ", email, " is ", otp);
         user.otpExpiry = Date.now() + 10 * 60 * 1000; // OTP valid for 10 minutes
         await user.save();
+
+        // Send OTP email via Resend
+        await sendOtpEmail({ toEmail: user.email, name: user.name, otp });
         
-        res.json({ message: 'OTP sent successfully' }); // Include OTP in response for testing
+        res.json({ message: 'OTP sent successfully' });
     } catch (error) {
         console.error('Error in forgot-password:', error);
         res.status(500).json({ error: error.message || 'Internal server error' });
