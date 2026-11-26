@@ -6,7 +6,7 @@ const { sendOtpEmail } = require('../utils/emailService');
 exports.signup = async (req, res) => {
     try {
         const { name, email, password, confirmPassword } = req.body;
-        
+            
         if (!name || !email || !password || !confirmPassword) {
             return res.status(400).json({ error: 'All fields are required' });
         }
@@ -17,7 +17,7 @@ exports.signup = async (req, res) => {
         
         const existingUser = await User.findOne({ email });
         if (existingUser) {
-            return res.status(400).json({ error: 'Email already in use' });
+            return res.status(400).json({ error: 'Email already exists' });
         }
         
         // Generate a standard production-ready UUIDv4
@@ -50,12 +50,12 @@ exports.signin = async (req, res) => {
         
         const user = await User.findOne({ email });
         if (!user) {
-            return res.status(401).json({ error: 'Incorrect email or password' });
+            return res.status(404).json({ error: 'No account found with this email, please register.' });
         }
         
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
-            return res.status(401).json({ error: 'Incorrect email or password' });
+            return res.status(401).json({ error: 'Invalid email or password.' });
         }
         
         res.json({ message: 'Login successful', userId: user.userId, name: user.name });
@@ -149,3 +149,53 @@ exports.resetPassword = async (req, res) => {
         res.status(500).json({ error: error.message || 'Password not updated, please try again' });
     }
 };
+
+exports.getProfile = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        if (!userId) {
+            return res.status(400).json({ error: 'userId is required' });
+        }
+        const user = await User.findOne({ userId });
+        if (!user) {
+            return res.status(404).json({ error: 'User not found' });
+        }
+        res.json({
+            userId: user.userId,
+            name: user.name,
+            email: user.email,
+            dob: user.dob || '',
+            course: user.course || '',
+            atsCheckCount: user.atsCheckCount || 0,
+            lastAtsScore: user.lastAtsScore ?? null,
+            chatSessionCount: user.chatSessionCount || 0,
+            registeredAt: user.createdAt,
+        });
+    } catch (error) {
+        console.error('Error in getProfile:', error);
+        res.status(500).json({ error: error.message || 'Internal server error' });
+    }
+};
+
+exports.updateProfile = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        if (!userId) {
+            return res.status(400).json({ error: 'userId is required' });
+        }
+        const { name, dob, course } = req.body;
+        const user = await User.findOne({ userId });
+        if (!user) {
+            return res.status(404).json({ error: 'User not found' });
+        }
+        if (name !== undefined) user.name = name;
+        if (dob !== undefined) user.dob = dob;
+        if (course !== undefined) user.course = course;
+        await user.save();
+        res.json({ message: 'Profile updated successfully', name: user.name, dob: user.dob, course: user.course });
+    } catch (error) {
+        console.error('Error in updateProfile:', error);
+        res.status(500).json({ error: error.message || 'Internal server error' });
+    }
+};
+

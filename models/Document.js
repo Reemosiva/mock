@@ -5,7 +5,9 @@ const documentSchema = new mongoose.Schema({
     filename: { type: String, required: true },
     filetype: { type: String, required: true },
     text: { type: String, required: true },
+    filepath: { type: String, default: '' },
     createdAt: { type: Date, default: Date.now }
 });
 
 module.exports = mongoose.model('Document', documentSchema, 'resume');
+

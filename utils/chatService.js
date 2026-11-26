@@ -1,25 +1,28 @@
 require('dotenv').config();
 
 async function sendChatQuery(query, context = null) {
-    const apiKey = process.env.MISTRAL_API_KEY;
-    // You may need to adjust the endpoint and body structure depending on the specific Mistral API you are using
-    const endpoint = 'https://api.mistral.ai/v1/chat/completions'; 
-    
+    // Ollama API endpoint
+    const endpoint = 'http://192.168.1.6:11434/api/chat';
+
     try {
         const response = await fetch(endpoint, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${apiKey}`
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                model: 'mistral-small-latest', 
-                temperature: 0,
-                response_format: { type: "json_object" },
+                model: 'qwen3.5:9b',
+                stream: false,
+                think: false,
+                options: {
+                    temperature: 0,
+                    num_ctx: 8192,
+                    num_predict: 2048,
+                },
                 messages: [
                     {
-                    role: 'system',
-                    content: `You are a strict and expert resume evaluator exclusively for students and fresh graduates. Analyze the resume carefully and silently infer the role the candidate is targeting (e.g., software development, data science, marketing, sales, design, etc.) based on the resume content. Do NOT mention the inferred role anywhere in your response — use it only as a silent reference to make your evaluation relevant and accurate.
+                        role: 'system',
+                        content: `You are a strict and expert resume evaluator exclusively for students and fresh graduates. Analyze the resume carefully and silently infer the role the candidate is targeting (e.g., software development, data science, marketing, sales, design, etc.) based on the resume content. Do NOT mention the inferred role anywhere in your response — use it only as a silent reference to make your evaluation relevant and accurate.
 
 Return structured feedback across FOUR categories in the exact JSON format below. Each feedback field must be 3 to 4 complete sentences — specific, honest, and actionable.
 
@@ -72,13 +75,24 @@ RULES:
   "summary": "<1 paragraph of 5–6 sentences covering overall strengths, main weaknesses, and top priority to fix>"
 }`
                     },
-                    { role: 'user', content: context ? `Here is the resume data:\n\n${context}\n\nMy question: ${query}` : query }
+        { role: 'user', content: context ? `Here is the resume data:\n\n${context}\n\nMy question: ${query}` : query }
                 ]
             })
         });
 
-        const data = await response.json();
-        return data;
+            const data = await response.json();
+
+        // Normalize Ollama response shape to match OpenRouter/OpenAI format
+        // Ollama: { message: { role, content }, done, ... }
+        // OpenRouter: { choices: [{ message: { role, content } }] }
+            if (data?.message?.content !== undefined && !data?.choices) {
+                return {
+                    choices: [{ message: data.message }],
+                    _ollamaRaw: data
+                };
+            }
+
+            return data;
     } catch (error) {
         console.error('Error in chat request:', error);
         throw error;
